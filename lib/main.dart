@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'video_creator_page.dart';
 
 void main() {
   runApp(const AlphaVideoApp());
@@ -165,7 +166,16 @@ class _MainScreenState extends State<MainScreen> {
             width: double.infinity,
             height: 52,
             child: ElevatedButton.icon(
-              onPressed: isGenerating ? null : createVideo,
+              onPressed: isGenerating
+                  ? null
+                  : () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const VideoCreatorPage(),
+                        ),
+                      );
+                    },
               icon: isGenerating
                   ? const SizedBox(
                       height: 18,
