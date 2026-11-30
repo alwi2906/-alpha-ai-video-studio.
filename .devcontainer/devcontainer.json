@@ -1,0 +1,13 @@
+{
+  "name": "ALPHA AI VIDEO STUDIO",
+  "postCreateCommand": "python3 -m venv /home/codespace/.venvs/alpha-ai-video-studio && /home/codespace/.venvs/alpha-ai-video-studio/bin/python -m pip install --upgrade pip && /home/codespace/.venvs/alpha-ai-video-studio/bin/python -m pip install -r requirements.txt",
+  "postStartCommand": "bash -lc 'VENV=/home/codespace/.venvs/alpha-ai-video-studio; if [ -x \"$VENV/bin/uvicorn\" ] && ! pgrep -f \"[u]vicorn server:app\" >/dev/null; then nohup \"$VENV/bin/uvicorn\" server:app --host 0.0.0.0 --port 8000 --log-level info > /tmp/alpha-ai-video-studio.log 2>&1 & fi'",
+  "postAttachCommand": "gh cs ports visibility 8000:public -c \"$CODESPACE_NAME\" || true",
+  "forwardPorts": [8000],
+  "portsAttributes": {
+    "8000": {
+      "label": "ALPHA AI VIDEO API",
+      "onAutoForward": "notify"
+    }
+  }
+}
