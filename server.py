@@ -1,4 +1,4 @@
-    import os
+import os
 import tempfile
 from pathlib import Path
 
@@ -79,25 +79,19 @@ def health():
 @app.post("/generate")
 async def generate(
     image: UploadFile = File(...),
-    prompt: str = Form(...)
+    prompt: str = Form(...),
 ):
     if not prompt.strip():
         raise HTTPException(
             status_code=400,
-            detail="Tuliskan gerakan yang ingin dibuat."
+            detail="Tuliskan gerakan yang ingin dibuat.",
         )
 
     input_path = None
     output_path = None
 
     try:
-        suffix = Path(image.filename or "photo.jpg").suffix.lower()
-        if suffix not in [".jpg", ".jpeg", ".png", ".webp"]:
-            suffix = ".png"
-
-        with tempfile.NamedTemporaryFile(
-            suffix=".png", delete=False
-        ) as temp:
+        with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as temp:
             input_path = temp.name
 
         with Image.open(image.file) as source:
@@ -112,7 +106,6 @@ async def generate(
         )
 
         print("ALPHA: sending image to Wan 2.2 I2V...")
-
         ai = get_client()
         result = await run_in_threadpool(
             lambda: ai.predict(
@@ -145,7 +138,7 @@ async def generate(
         print("WAN 2.2 GENERATION ERROR:", repr(error))
         raise HTTPException(
             status_code=502,
-            detail=f"Wan 2.2 gagal membuat video: {str(error)}"
+            detail=f"Wan 2.2 gagal membuat video: {str(error)}",
         )
 
     finally:
