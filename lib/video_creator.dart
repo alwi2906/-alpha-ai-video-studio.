@@ -13,7 +13,7 @@ class VideoCreator {
 
   final ImagePicker _picker = ImagePicker();
 
- Future&lt;File?&gt; pickPhoto() async {
+ pickPhoto() async {
     final photo = await _picker.pickImage(
       source: ImageSource.gallery,
  imageQuality: 90,
@@ -23,7 +23,7 @@ class VideoCreator {
     return File(photo.path);
   }
 
-  Future&lt;File&gt; createVideo({
+  createVideo({
     required File photo,
     required String narration,
  }) async {
@@ -76,7 +76,7 @@ class VideoCreator {
       if (!contentType.toLowerCase().contains('video')) {
         throw Exception('Server tidak mengirim file video MP4.');
       }
-      if (bytes.length &lt; 1024) {
+      if (bytes.length.compareTo(1024).isNegative) {
         throw Exception('File video dari server kosong atau tidak lengkap.');
       }
 
@@ -86,7 +86,8 @@ class VideoCreator {
       );
       await outputFile.writeAsBytes(bytes, flush: true);
 
-      if (!await outputFile.exists() || await outputFile.length() &lt; 1024) {
+      if (!await outputFile.exists() ||
+ (await outputFile.length()).compareTo(1024).isNegative) {
         throw Exception('Video gagal disimpan di perangkat.');
       }
       return outputFile;
@@ -97,7 +98,7 @@ class VideoCreator {
     }
   }
 
- Future&lt;void&gt; shareVideo(File video) async {
+ shareVideo(File video) async {
     if (!await video.exists()) {
       throw Exception('File video tidak ditemukan.');
     }
