@@ -7,10 +7,10 @@ class VideoCreatorPage extends StatefulWidget {
   const VideoCreatorPage({super.key});
 
   @override
-  State&lt;VideoCreatorPage&gt; createState() =&gt; _VideoCreatorPageState();
+  State createState() => _VideoCreatorPageState();
 }
 
-class _VideoCreatorPageState extends State&lt;VideoCreatorPage&gt; {
+class _VideoCreatorPageState extends State {
   final VideoCreator creator = VideoCreator();
   final TextEditingController promptController = TextEditingController();
 
@@ -19,7 +19,7 @@ class _VideoCreatorPageState extends State&lt;VideoCreatorPage&gt; {
   bool isProcessing = false;
   String status = 'Pilih foto untuk mulai membuat video AI.';
 
-  Future&lt;void&gt; pickPhoto() async {
+  pickPhoto() async {
     try {
       final photo = await creator.pickPhoto();
       if (photo == null) return;
@@ -33,7 +33,7 @@ class _VideoCreatorPageState extends State&lt;VideoCreatorPage&gt; {
     }
   }
 
-  Future&lt;void&gt; generateVideo() async {
+  generateVideo() async {
     if (selectedPhoto == null) {
       showMessage('Pilih foto terlebih dahulu.');
       return;
@@ -68,12 +68,12 @@ class _VideoCreatorPageState extends State&lt;VideoCreatorPage&gt; {
       showMessage('Terjadi kesalahan: $e');
     } finally {
       if (mounted) {
-        setState(() =&gt; isProcessing = false);
+        setState(() => isProcessing = false);
       }
     }
   }
 
-  Future&lt;void&gt; shareVideo() async {
+  shareVideo() async {
     if (generatedVideo == null) return;
     try {
       await creator.shareVideo(generatedVideo!);
