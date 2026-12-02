@@ -112,7 +112,7 @@ class _VideoCreatorPageState extends State<VideoCreatorPage> {
           )).toList()),
           sectionTitle('3. GAYA VISUAL', 'Pilih tampilan video'),
           DropdownButtonFormField<String>(
-            value: style, dropdownColor: panel,
+            initialValue: style, dropdownColor: panel,
             decoration: InputDecoration(filled: true, fillColor: panel,
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none)),
             items: const [
