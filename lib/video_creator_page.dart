@@ -1,263 +1,166 @@
 import 'dart:io';
-
 import 'package:flutter/material.dart';
+import 'package:video_player/video_player.dart';
 import 'video_creator.dart';
 
 class VideoCreatorPage extends StatefulWidget {
   const VideoCreatorPage({super.key});
-
   @override
-  State createState() => _VideoCreatorPageState();
+  State<VideoCreatorPage> createState() => _VideoCreatorPageState();
 }
 
-class _VideoCreatorPageState extends State {
-  final VideoCreator creator = VideoCreator();
-  final TextEditingController promptController = TextEditingController();
-
-  File? selectedPhoto;
-  File? generatedVideo;
-  bool isProcessing = false;
-  String status = 'Pilih foto untuk mulai membuat video AI.';
-
-  pickPhoto() async {
-    try {
-      final photo = await creator.pickPhoto();
-      if (photo == null) return;
-      setState(() {
-        selectedPhoto = photo;
-        generatedVideo = null;
-        status = 'Foto berhasil dipilih.';
-      });
-    } catch (e) {
-      showMessage('Gagal memilih foto: $e');
-    }
-  }
-
-  generateVideo() async {
-    if (selectedPhoto == null) {
-      showMessage('Pilih foto terlebih dahulu.');
-      return;
-    }
-    if (promptController.text.trim().isEmpty) {
-      showMessage('Tuliskan gerakan yang ingin dibuat.');
-      return;
-    }
-
-    setState(() {
-      isProcessing = true;
-      generatedVideo = null;
-      status = 'Mengirim foto ke AI Wan 2.2. Proses dapat memerlukan beberapa menit...';
-    });
-
-    try {
-      final result = await creator.createVideo(
-        photo: selectedPhoto!,
-        narration: promptController.text,
-      );
-      if (!mounted) return;
-      setState(() {
-        generatedVideo = result;
-        status = 'Video AI berhasil dibuat dan disimpan di perangkat.';
-      });
-      showMessage('Video ALPHA berhasil dibuat.');
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        status = 'Pembuatan video gagal. Periksa koneksi server AI.';
-      });
-      showMessage('Terjadi kesalahan: $e');
-    } finally {
-      if (mounted) {
-        setState(() => isProcessing = false);
-      }
-    }
-  }
-
-  shareVideo() async {
-    if (generatedVideo == null) return;
-    try {
-      await creator.shareVideo(generatedVideo!);
-    } catch (e) {
-      showMessage('Gagal membagikan video: $e');
-    }
-  }
-
-  void showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
-  }
+class _VideoCreatorPageState extends State<VideoCreatorPage> {
+  final creator = VideoCreator();
+  final promptController = TextEditingController();
+  VideoPlayerController? player;
+  File? output;
+  bool processing = false;
+  int duration = 12;
+  String style = 'cinematic realistic';
+  String status = 'Tulis ide video, lalu tekan BUAT VIDEO.';
+  static const purple = Color(0xFF9B7BFF);
+  static const panel = Color(0xFF151A2A);
 
   @override
   void dispose() {
     promptController.dispose();
+    player?.dispose();
     super.dispose();
   }
 
+  Future<void> generate() async {
+    final prompt = promptController.text.trim();
+    if (prompt.length < 8) {
+      message('Tulis ide video minimal 8 karakter.');
+      return;
+    }
+    setState(() { processing = true; output = null; status = 'Mengirim ide ke mesin AI...'; });
+    await player?.dispose();
+    player = null;
+    try {
+      final file = await creator.createVideoFromText(prompt: prompt, duration: duration, style: style);
+      final controller = VideoPlayerController.file(file);
+      await controller.initialize();
+      if (!mounted) { await controller.dispose(); return; }
+      setState(() { output = file; player = controller; status = 'Video MP4 berhasil dibuat dan disimpan.'; });
+      await controller.setLooping(true);
+      await controller.play();
+    } catch (error) {
+      if (mounted) setState(() => status = 'Belum berhasil: $error');
+    } finally {
+      if (mounted) setState(() => processing = false);
+    }
+  }
+
+  void message(String text) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text), behavior: SnackBarBehavior.floating));
+  }
+
+  Widget sectionTitle(String title, String subtitle) => Padding(
+    padding: const EdgeInsets.only(bottom: 10, top: 22),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+      const SizedBox(height: 4),
+      Text(subtitle, style: const TextStyle(color: Colors.white54, fontSize: 12)),
+    ]),
+  );
+
   @override
   Widget build(BuildContext context) {
-    const background = Color(0xFF090D19);
-    const panel = Color(0xFF151C2E);
-    const purple = Color(0xFF8B5CF6);
-
     return Scaffold(
-      backgroundColor: background,
       appBar: AppBar(
-        backgroundColor: background,
-        foregroundColor: Colors.white,
-        title: const Text(
-          'AI VIDEO CREATOR',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
+        backgroundColor: const Color(0xFF080B14),
+        title: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('AI VIDEO EXECUTOR', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1)),
+          Text('TEXT TO VIDEO • AUTOMATIC STUDIO', style: TextStyle(fontSize: 9, color: purple, letterSpacing: 1.5)),
+        ]),
+        actions: const [Padding(padding: EdgeInsets.only(right: 16), child: Icon(Icons.auto_awesome, color: purple))],
       ),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(18),
-          children: [
-            const Text(
-              'ANIMASIKAN FOTO DENGAN AI',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-              ),
+      body: SafeArea(child: ListView(
+        padding: const EdgeInsets.fromLTRB(18, 10, 18, 30),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [Color(0xFF5135A8), Color(0xFF1C2444)],
+                begin: Alignment.topLeft, end: Alignment.bottomRight),
+              borderRadius: BorderRadius.circular(22),
             ),
-            const SizedBox(height: 8),
-            const Text(
-              'AI Wan 2.2 akan menggerakkan subjek pada foto asli berdasarkan instruksi kamu.',
-              style: TextStyle(color: Colors.white70),
+            child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('IDE TO VIDEO', style: TextStyle(fontSize: 10, letterSpacing: 2, color: Colors.white70)),
+              SizedBox(height: 10),
+              Text('Ceritakan idemu.\nAI membuat videonya.', style: TextStyle(fontSize: 27, fontWeight: FontWeight.w900, height: 1.15)),
+              SizedBox(height: 10),
+              Text('Naskah, klip bergerak, narasi, subtitle, dan MP4 dalam satu alur.',
+                style: TextStyle(color: Colors.white70, height: 1.45)),
+            ]),
+          ),
+          sectionTitle('1. IDE VIDEO', 'Jelaskan video yang ingin dibuat'),
+          TextField(
+            controller: promptController, minLines: 4, maxLines: 7, enabled: !processing,
+            decoration: InputDecoration(
+              hintText: 'Contoh: Buat video sinematik tentang anak kucing yang menjelajahi kota futuristik pada malam hari...',
+              filled: true, fillColor: panel,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
             ),
-            const SizedBox(height: 22),
-            Container(
-              height: 230,
-              decoration: BoxDecoration(
-                color: panel,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: purple.withValues(alpha: 0.4)),
-              ),
-              child: selectedPhoto == null
-                  ? InkWell(
-                      borderRadius: BorderRadius.circular(18),
-                      onTap: isProcessing ? null : pickPhoto,
-                      child: const Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.add_photo_alternate, color: purple, size: 55),
-                            SizedBox(height: 12),
-                            Text(
-                              'PILIH FOTO DARI GALERI',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    )
-                  : ClipRRect(
-                      borderRadius: BorderRadius.circular(18),
-                      child: Image.file(
-                        selectedPhoto!,
-                        fit: BoxFit.cover,
-                        width: double.infinity,
-                      ),
-                    ),
-            ),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: isProcessing ? null : pickPhoto,
-              icon: const Icon(Icons.photo_library),
-              label: const Text('GANTI FOTO'),
-            ),
-            const SizedBox(height: 22),
-            const Text(
-              'GERAKAN YANG DIINGINKAN',
-              style: TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: promptController,
-              enabled: !isProcessing,
-              maxLines: 4,
-              style: const TextStyle(color: Colors.white),
-              decoration: InputDecoration(
-                hintText: 'Contoh: orang dalam foto tersenyum, berkedip, lalu melambaikan tangan. Kamera bergerak perlahan.',
-                hintStyle: const TextStyle(color: Colors.white54),
-                filled: true,
-                fillColor: panel,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            const Text(
-              'Durasi keluaran model saat ini sekitar 3,5 detik.',
-              style: TextStyle(color: Colors.white54, fontSize: 12),
-            ),
-            const SizedBox(height: 24),
-            SizedBox(
-              height: 54,
-              child: ElevatedButton.icon(
-                onPressed: isProcessing ? null : generateVideo,
-                icon: isProcessing
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.movie_creation),
-                label: Text(
-                  isProcessing ? 'SEDANG DIPROSES AI...' : 'ANIMASIKAN FOTO',
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: purple,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 18),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: panel,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Text(
-                status,
-                style: const TextStyle(color: Colors.white70),
-              ),
-            ),
-            if (generatedVideo != null) ...[
-              const SizedBox(height: 18),
-              const Text(
-                'VIDEO SELESAI DIBUAT',
-                style: TextStyle(
-                  color: Colors.greenAccent,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 10),
-              ElevatedButton.icon(
-                onPressed: shareVideo,
-                icon: const Icon(Icons.share),
-                label: const Text('BAGIKAN VIDEO'),
-              ),
+          ),
+          sectionTitle('2. DURASI', 'Durasi awal untuk versi pertama'),
+          Wrap(spacing: 8, children: [12, 16, 20].map((value) => ChoiceChip(
+            label: Text('$value detik'), selected: duration == value,
+            onSelected: processing ? null : (_) => setState(() => duration = value),
+            selectedColor: purple,
+          )).toList()),
+          sectionTitle('3. GAYA VISUAL', 'Pilih tampilan video'),
+          DropdownButtonFormField<String>(
+            value: style, dropdownColor: panel,
+            decoration: InputDecoration(filled: true, fillColor: panel,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none)),
+            items: const [
+              DropdownMenuItem(value: 'cinematic realistic', child: Text('Sinematik realistis')),
+              DropdownMenuItem(value: '3D animated cartoon', child: Text('Kartun 3D')),
+              DropdownMenuItem(value: 'anime cinematic', child: Text('Anime')),
+              DropdownMenuItem(value: 'documentary realistic', child: Text('Dokumenter')),
             ],
+            onChanged: processing ? null : (value) => setState(() => style = value ?? style),
+          ),
+          const SizedBox(height: 24),
+          SizedBox(height: 56, child: FilledButton.icon(
+            onPressed: processing ? null : generate,
+            icon: processing ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.movie_creation_outlined),
+            label: Text(processing ? 'AI SEDANG MEMBUAT VIDEO...' : 'BUAT VIDEO OTOMATIS',
+              style: const TextStyle(fontWeight: FontWeight.bold)),
+            style: FilledButton.styleFrom(backgroundColor: purple, foregroundColor: Colors.white),
+          )),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(15),
+            decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(14)),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Icon(Icons.info_outline, color: purple), const SizedBox(width: 10),
+              Expanded(child: Text(status, style: const TextStyle(color: Colors.white70, fontSize: 12, height: 1.5))),
+            ]),
+          ),
+          if (player != null && output != null) ...[
+            sectionTitle('VIDEO HASIL', 'Pratinjau video MP4'),
+            ClipRRect(borderRadius: BorderRadius.circular(16),
+              child: AspectRatio(aspectRatio: player!.value.aspectRatio, child: VideoPlayer(player!))),
+            const SizedBox(height: 10),
+            Row(children: [
+              Expanded(child: OutlinedButton.icon(
+                onPressed: () => player!.value.isPlaying ? player!.pause() : player!.play(),
+                icon: Icon(player!.value.isPlaying ? Icons.pause : Icons.play_arrow), label: const Text('Putar / Jeda'))),
+              const SizedBox(width: 8),
+              Expanded(child: FilledButton.icon(
+                onPressed: () async { try { await creator.shareVideo(output!); } catch (e) { message('Gagal membagikan video: $e'); } },
+                icon: const Icon(Icons.share), label: const Text('Bagikan MP4'))),
+            ]),
           ],
-        ),
-      ),
+          const SizedBox(height: 24),
+          const Center(child: Text('AI VIDEO EXECUTOR • ANDROID',
+            style: TextStyle(color: Colors.white30, fontSize: 10, letterSpacing: 1))),
+        ],
+      )),
     );
   }
 }
