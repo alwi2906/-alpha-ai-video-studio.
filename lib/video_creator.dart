@@ -3,116 +3,79 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:http/http.dart' as http;
-import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 class VideoCreator {
-  static const String _apiBaseUrl =
-      'https://upgraded-umbrella-wj776r6wvqcgqgw-8000.app.github.dev';
+  static const String apiBaseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'https://YOUR-RENDER-SERVICE.onrender.com',
+  );
 
-  final ImagePicker _picker = ImagePicker();
-
- pickPhoto() async {
-    final photo = await _picker.pickImage(
-      source: ImageSource.gallery,
- imageQuality: 90,
-    );
-
-    if (photo == null) return null;
-    return File(photo.path);
-  }
-
-  createVideo({
-    required File photo,
-    required String narration,
- }) async {
-    if (!await photo.exists()) {
-      throw Exception('Foto tidak ditemukan.');
+  Future<File> createVideoFromText({
+    required String prompt,
+    required int duration,
+    required String style,
+  }) async {
+    if (apiBaseUrl.contains('YOUR-RENDER-SERVICE')) {
+      throw Exception('Server AI belum dipasang. Backend harus dideploy terlebih dahulu.');
     }
-
-    final prompt = narration.trim();
-    if (prompt.isEmpty) {
-      throw Exception('Tuliskan gerakan yang ingin dibuat.');
-    }
-
     final client = http.Client();
     try {
-      final request = http.MultipartRequest(
-        'POST',
- Uri.parse('$_apiBaseUrl/generate'),
-      );
- request.fields['prompt'] = prompt;
-      request.files.add(
-        await http.MultipartFile.fromPath(
-          'image',
-          photo.path,
- filename: 'alpha_input.jpg',
-        ),
-      );
+      final response = await client.post(
+        Uri.parse('$apiBaseUrl/api/jobs'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'prompt': prompt, 'duration': duration, 'aspect_ratio': '9:16', 'style': style}),
+      ).timeout(const Duration(seconds: 60));
+      final body = utf8.decode(response.bodyBytes, allowMalformed: true);
+      if (response.statusCode != 202) throw Exception(_readError(body, response.statusCode));
+      final job = jsonDecode(body) as Map<String, dynamic>;
+      final jobId = job['job_id'] as String?;
+      if (jobId == null || jobId.isEmpty) throw Exception('Server tidak mengembalikan ID pekerjaan.');
 
-      final response = await client
-          .send(request)
- .timeout(const Duration(minutes: 15));
-      final bytes = await response.stream
-          .toBytes()
- .timeout(const Duration(minutes: 15));
-
-      if (response.statusCode != 200) {
-        final body = utf8.decode(bytes, allowMalformed: true);
-        var detail = body;
-        try {
-          final decoded = jsonDecode(body);
-          if (decoded is Map && decoded['detail'] is String) {
- detail = decoded['detail'] as String;
+      final deadline = DateTime.now().add(const Duration(minutes: 25));
+      while (DateTime.now().isBefore(deadline)) {
+        await Future.delayed(const Duration(seconds: 5));
+        final statusResponse = await client.get(Uri.parse('$apiBaseUrl/api/jobs/$jobId'))
+            .timeout(const Duration(seconds: 60));
+        final statusBody = utf8.decode(statusResponse.bodyBytes, allowMalformed: true);
+        if (statusResponse.statusCode != 200) throw Exception(_readError(statusBody, statusResponse.statusCode));
+        final status = jsonDecode(statusBody) as Map<String, dynamic>;
+        final state = status['status']?.toString();
+        if (state == 'failed') throw Exception(status['message']?.toString() ?? 'Pembuatan video gagal.');
+        if (state == 'completed') {
+          final download = await client.get(Uri.parse('$apiBaseUrl/api/jobs/$jobId/download'))
+              .timeout(const Duration(minutes: 5));
+          if (download.statusCode != 200 || download.bodyBytes.length < 4096) {
+            throw Exception('File MP4 tidak berhasil diunduh.');
           }
- } catch (_) {
-          // Keep the original response text when it is not JSON.
+          final directory = await getApplicationDocumentsDirectory();
+          final file = File('\${directory.path}/AI_VIDEO_EXECUTOR_\${DateTime.now().millisecondsSinceEpoch}.mp4');
+          await file.writeAsBytes(download.bodyBytes, flush: true);
+          return file;
         }
-        throw Exception('Server AI (${response.statusCode}): $detail');
       }
-
-      final contentType = response.headers['content-type'] ?? '';
-      if (!contentType.toLowerCase().contains('video')) {
-        throw Exception('Server tidak mengirim file video MP4.');
-      }
-      if (bytes.length.compareTo(1024).isNegative) {
-        throw Exception('File video dari server kosong atau tidak lengkap.');
-      }
-
-      final documents = await getApplicationDocumentsDirectory();
-      final outputFile = File(
-        '${documents.path}/ALPHA_AI_VIDEO_${DateTime.now().millisecondsSinceEpoch}.mp4',
-      );
-      await outputFile.writeAsBytes(bytes, flush: true);
-
-      if (!await outputFile.exists() ||
- (await outputFile.length()).compareTo(1024).isNegative) {
-        throw Exception('Video gagal disimpan di perangkat.');
-      }
-      return outputFile;
- } on TimeoutException {
-      throw Exception('Proses AI terlalu lama. Coba lagi beberapa saat.');
- } finally {
+      throw Exception('Waktu pembuatan video habis. Coba lagi.');
+    } on TimeoutException {
+      throw Exception('Koneksi ke server terlalu lama. Coba lagi.');
+    } finally {
       client.close();
     }
   }
 
- shareVideo(File video) async {
-    if (!await video.exists()) {
-      throw Exception('File video tidak ditemukan.');
-    }
+  String _readError(String body, int statusCode) {
+    try {
+      final decoded = jsonDecode(body);
+      if (decoded is Map && decoded['detail'] != null) return 'Server ($statusCode): \${decoded['detail']}';
+    } catch (_) {}
+    return 'Server ($statusCode): $body';
+  }
 
-    await SharePlus.instance.share(
-      ShareParams(
-        files: [
-          XFile(
-            video.path,
- mimeType: 'video/mp4',
-          ),
-        ],
- text: 'Video dibuat dengan ALPHA AI VIDEO STUDIO',
-      ),
-    );
+  Future<void> shareVideo(File video) async {
+    if (!await video.exists()) throw Exception('File video tidak ditemukan.');
+    await SharePlus.instance.share(ShareParams(
+      files: [XFile(video.path, mimeType: 'video/mp4')],
+      text: 'Video dibuat dengan AI VIDEO EXECUTOR',
+    ));
   }
 }
