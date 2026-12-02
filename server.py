@@ -163,7 +163,7 @@ async def execute_job(job_id: str, request: VideoRequest):
             lines.extend([str(index + 1), f"{subtitle_time(index * 4)} --> {subtitle_time((index + 1) * 4)}", caption, ""])
         srt_path.write_text("\n".join(lines), encoding="utf-8")
         final_path = folder / "AI_VIDEO_EXECUTOR.mp4"
-        vf = "subtitles=captions.srt:force_style='FontName=DejaVu Sans,FontSize=22,PrimaryColour=&H00FFFFFF,OutlineColour=&H80000000,BorderStyle=1,Outline=2,Shadow=1,Alignment=2,MarginV=70'"
+        vf = f"subtitles={srt_path.as_posix()}:force_style='FontName=DejaVu Sans,FontSize=22,PrimaryColour=&H00FFFFFF,OutlineColour=&H80000000,BorderStyle=1,Outline=2,Shadow=1,Alignment=2,MarginV=70'"
         run_ffmpeg(["-i", str(silent_video), "-i", str(audio_path), "-vf", vf,
                     "-map", "0:v:0", "-map", "1:a:0", "-c:v", "libx264", "-preset", "veryfast",
                     "-crf", "23", "-c:a", "aac", "-b:a", "128k", "-shortest",
