@@ -25,32 +25,50 @@ class VideoCreator {
       final response = await client.post(
         Uri.parse('$apiBaseUrl/api/jobs'),
         headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'prompt': prompt, 'duration': duration, 'aspect_ratio': '9:16', 'style': style}),
+        body: jsonEncode({
+          'prompt': prompt,
+          'duration': duration,
+          'aspect_ratio': '9:16',
+          'style': style,
+        }),
       ).timeout(const Duration(seconds: 60));
       final body = utf8.decode(response.bodyBytes, allowMalformed: true);
-      if (response.statusCode != 202) throw Exception(_readError(body, response.statusCode));
+      if (response.statusCode != 202) {
+        throw Exception(_readError(body, response.statusCode));
+      }
       final job = jsonDecode(body) as Map<String, dynamic>;
       final jobId = job['job_id'] as String?;
-      if (jobId == null || jobId.isEmpty) throw Exception('Server tidak mengembalikan ID pekerjaan.');
+      if (jobId == null || jobId.isEmpty) {
+        throw Exception('Server tidak mengembalikan ID pekerjaan.');
+      }
 
       final deadline = DateTime.now().add(const Duration(minutes: 25));
       while (DateTime.now().isBefore(deadline)) {
         await Future.delayed(const Duration(seconds: 5));
-        final statusResponse = await client.get(Uri.parse('$apiBaseUrl/api/jobs/$jobId'))
-            .timeout(const Duration(seconds: 60));
+        final statusResponse = await client.get(
+          Uri.parse('$apiBaseUrl/api/jobs/$jobId'),
+        ).timeout(const Duration(seconds: 60));
         final statusBody = utf8.decode(statusResponse.bodyBytes, allowMalformed: true);
-        if (statusResponse.statusCode != 200) throw Exception(_readError(statusBody, statusResponse.statusCode));
+        if (statusResponse.statusCode != 200) {
+          throw Exception(_readError(statusBody, statusResponse.statusCode));
+        }
         final status = jsonDecode(statusBody) as Map<String, dynamic>;
         final state = status['status']?.toString();
-        if (state == 'failed') throw Exception(status['message']?.toString() ?? 'Pembuatan video gagal.');
+        if (state == 'failed') {
+          throw Exception(status['message']?.toString() ?? 'Pembuatan video gagal.');
+        }
         if (state == 'completed') {
-          final download = await client.get(Uri.parse('$apiBaseUrl/api/jobs/$jobId/download'))
-              .timeout(const Duration(minutes: 5));
+          final download = await client.get(
+            Uri.parse('$apiBaseUrl/api/jobs/$jobId/download'),
+          ).timeout(const Duration(minutes: 5));
           if (download.statusCode != 200 || download.bodyBytes.length < 4096) {
             throw Exception('File MP4 tidak berhasil diunduh.');
           }
           final directory = await getApplicationDocumentsDirectory();
-          final file = File('${directory.path}/AI_VIDEO_EXECUTOR_${DateTime.now().millisecondsSinceEpoch}.mp4');
+          final file = File(
+            directory.path + '/AI_VIDEO_EXECUTOR_' +
+            DateTime.now().millisecondsSinceEpoch.toString() + '.mp4',
+          );
           await file.writeAsBytes(download.bodyBytes, flush: true);
           return file;
         }
@@ -66,7 +84,9 @@ class VideoCreator {
   String _readError(String body, int statusCode) {
     try {
       final decoded = jsonDecode(body);
-      if (decoded is Map && decoded['detail'] != null) return "Server ($statusCode): ${decoded['detail']}";
+      if (decoded is Map && decoded['detail'] != null) {
+        return 'Server ($statusCode): ' + decoded['detail'].toString();
+      }
     } catch (_) {}
     return 'Server ($statusCode): $body';
   }
