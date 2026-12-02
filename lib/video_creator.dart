@@ -50,7 +50,7 @@ class VideoCreator {
             throw Exception('File MP4 tidak berhasil diunduh.');
           }
           final directory = await getApplicationDocumentsDirectory();
-          final file = File('\${directory.path}/AI_VIDEO_EXECUTOR_\${DateTime.now().millisecondsSinceEpoch}.mp4');
+          final file = File('${directory.path}/AI_VIDEO_EXECUTOR_${DateTime.now().millisecondsSinceEpoch}.mp4');
           await file.writeAsBytes(download.bodyBytes, flush: true);
           return file;
         }
@@ -66,7 +66,7 @@ class VideoCreator {
   String _readError(String body, int statusCode) {
     try {
       final decoded = jsonDecode(body);
-      if (decoded is Map && decoded['detail'] != null) return 'Server ($statusCode): \${decoded['detail']}';
+      if (decoded is Map && decoded['detail'] != null) return "Server ($statusCode): ${decoded['detail']}";
     } catch (_) {}
     return 'Server ($statusCode): $body';
   }
